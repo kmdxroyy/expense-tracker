@@ -36,6 +36,23 @@ def create_expense(data: ExpenseCreate):
 def list_expenses():
     return expenses
 
+@app.put("/expenses/{expense_id}", response_model=Expense)
+def update_expense(expense_id: int, data: ExpenseCreate):
+    for index, expense in enumerate(expenses):
+        if expense.id == expense_id:
+            updated = Expense(id=expense_id, **data.model_dump())
+            expenses[index] = updated
+            return updated
+    raise HTTPException(status_code=404, detail="Expense not found")
+
+@app.delete("/expenses/{expense_id}", status_code=204)
+def delete_expense(expense_id: int):
+    for index, expense in enumerate(expenses):
+        if expense.id == expense_id:
+            expenses.pop(index)
+            return
+    raise HTTPException(status_code=404, detail="Expense not found")
+
 @app.get("/expenses/{expense_id}", response_model=Expense)
 def get_expense(expense_id: int):
     for expense in expenses:

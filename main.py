@@ -1,7 +1,7 @@
 from datetime import date
 from fastapi import FastAPI, Depends, HTTPException, Response
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from database import Base, engine, get_db
 from models import ExpenseDB
@@ -35,9 +35,49 @@ def create_expense(data: ExpenseCreate, db: Session = Depends(get_db)):
     db.refresh(expense)
     return expense
 
+@app.get("/expenses/stats")
+def expenses_stats(
+    date_from: date | None=None,
+    date_to: date | None=None,
+    db: Session = Depends(get_db),
+):
+    query = select(
+        ExpenseDB.category,
+        func.sum(ExpenseDB.amount),
+        func.count(),
+    ).group_by(ExpenseDB.category)
+    if date_from:
+        query = query.where(ExpenseDB.date >= date_from)
+    if date_to:
+        query = query.where(ExpenseDB.date <= date_to)
+
+    rows = db.execute(query).all()
+    by_category = [
+        {"category": category, "total": round(total, 2), "count": count}
+        for category, total, count in rows
+    ]
+    total = round(sum(item["total"] for item in by_category), 2)
+    return {"total": total, "by_category": by_category}
+
 @app.get("/expenses", response_model=list[Expense])
-def list_expenses(db: Session = Depends(get_db)):
-    return db.scalars(select(ExpenseDB)).all()
+def list_expenses(
+        category: str | None=None,
+        date_from: date | None=None,
+        date_to: date | None = None,
+        limit: int = 50,
+        offset: int = 0,
+        db: Session = Depends(get_db),
+):
+    query = select(ExpenseDB)
+    if category:
+        query = query.where(ExpenseDB.category == category)
+    if date_from:
+        query = query.where(ExpenseDB.date >= date_from)
+    if date_to:
+        query = query.where(ExpenseDB.date <= date_to)
+    query = query.order_by(ExpenseDB.date.desc()).limit(limit).offset(offset)
+    return db.scalars(query).all()
+
 
 @app.get("/expenses/{expense_id}", response_model=Expense)
 def get_expense(expense_id: int, db: Session = Depends(get_db)):

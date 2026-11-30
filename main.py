@@ -5,7 +5,8 @@ from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from database import Base, engine, get_db
 from models import ExpenseDB, UserDB
-from security import hash_password
+from security import hash_password, verify_password, create_access_token
+from fastapi.security import OAuth2PasswordRequestForm
 
 Base.metadata.create_all(bind=engine)
 app = FastAPI(title="Expense Tracker")
@@ -47,6 +48,16 @@ def register(data: UserCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(user)
     return user
+
+@app.post("/login")
+def login(
+        form: OAuth2PasswordRequestForm = Depends(),
+        db: Session = Depends(get_db),
+):
+    user = db.scalar(select(UserDB).where(UserDB.email == form.username))
+    if user is None or not verify_password(form.password, user.hashed_password):
+        raise HTTPException(status_code=401, detail="Incorrect email or password")
+    return {"access_token": create_access_token(user.id), "token_type": "bearer"}
 
 @app.post("/expenses", response_model=Expense, status_code=201)
 def create_expense(data: ExpenseCreate, db: Session = Depends(get_db)):

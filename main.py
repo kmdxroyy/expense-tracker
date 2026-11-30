@@ -4,7 +4,8 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from database import Base, engine, get_db
-from models import ExpenseDB
+from models import ExpenseDB, UserDB
+from security import hash_password
 
 Base.metadata.create_all(bind=engine)
 app = FastAPI(title="Expense Tracker")
@@ -19,6 +20,15 @@ class Expense(ExpenseCreate):
     model_config = ConfigDict(from_attributes=True)
     id: int
 
+class UserCreate(BaseModel):
+    email: str
+    password: str
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    email: str
+
 @app.get("/")
 def root():
     return {"Message": "Expense Tracker API Works"}
@@ -26,6 +36,17 @@ def root():
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+@app.post("/register", response_model=UserOut, status_code=201)
+def register(data: UserCreate, db: Session = Depends(get_db)):
+    existing = db.scalar(select(UserDB).where(UserDB.email == data.email))
+    if existing:
+        raise HTTPException(status_code=409, detail="Email already registered")
+    user = UserDB(email=data.email, hashed_password=hash_password(data.password))
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user
 
 @app.post("/expenses", response_model=Expense, status_code=201)
 def create_expense(data: ExpenseCreate, db: Session = Depends(get_db)):

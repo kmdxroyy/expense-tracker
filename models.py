@@ -1,6 +1,7 @@
 import datetime
 from sqlalchemy.orm import Mapped, mapped_column
 from database import Base
+from sqlalchemy import ForeignKey
 
 class ExpenseDB(Base):
     __tablename__ = "Expenses"
@@ -10,6 +11,7 @@ class ExpenseDB(Base):
     category: Mapped[str]
     date: Mapped[datetime.date]
     comment: Mapped[str | None]
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
 
 class UserDB(Base):
     __tablename__ = "users"

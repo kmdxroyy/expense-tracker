@@ -1,6 +1,6 @@
 import datetime
 from sqlalchemy.orm import Mapped, mapped_column
-from database import Base
+from app.database import Base
 from sqlalchemy import ForeignKey
 
 class ExpenseDB(Base):
